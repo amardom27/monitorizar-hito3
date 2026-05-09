@@ -1,0 +1,52 @@
+services:
+
+  # Apache web server
+  apache:
+    image: httpd:2.4
+    ports:
+      - "8080:80" # acceso web
+    volumes:
+      - ./apache/httpd.conf:/usr/local/apache2/conf/httpd.conf
+    networks:
+      - hito3_network
+
+  # Exporta métricas de Apache
+  apache-exporter:
+    image: lusotycoon/apache-exporter
+    ports:
+      - "9117:9117"
+    command:
+      - "--scrape_uri=http://apache/server-status?auto"
+    depends_on:
+      - apache
+    networks:
+      - hito3_network
+
+  # Prometheus (recoge métricas)
+  prometheus:
+    image: prom/prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    depends_on:
+      - apache-exporter
+    networks:
+      - hito3_network
+
+  # Grafana (visualización)
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    depends_on:
+      - prometheus
+    networks:
+      - hito3_network
+
+# Red interna para que se vean entre ellos
+networks:
+  hito3_network:
+    driver: bridge
